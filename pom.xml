@@ -152,6 +152,11 @@
     </dependency>
     <dependency>
       <groupId>org.commonmark</groupId>
+      <artifactId>commonmark-ext-footnotes</artifactId>
+      <version>${commonmark.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.commonmark</groupId>
       <artifactId>commonmark-ext-gfm-tables</artifactId>
       <version>${commonmark.version}</version>
     </dependency>

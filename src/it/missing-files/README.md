@@ -11,6 +11,7 @@ see: "[front matter](front-matter.md)"
   [no scheme](//example.org/missing.md).
 - The [issues](../../issues) of the project.
 - `[Code](code.md)`.
+- A footnote.[^1]
 
 ```
 [A code block](code-block.md)
@@ -20,3 +21,5 @@ see: "[front matter](front-matter.md)"
 
 [guide]: docs/guide.md
 [unused]: unused.md
+
+[^1]: Deprecated.

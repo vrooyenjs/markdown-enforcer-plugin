@@ -6,6 +6,10 @@ import java.util.Map;
  * Turns a glob of a {@code .gitignore} file into a regular expression. A name {@code **} stands for
  * any folders, and {@code *}, {@code ?} and a class such as {@code [a-c]} match within one name. A
  * backslash takes the next character as it is.
+ *
+ * <p>The expression takes the first match of each star that has a later star in its name, and does
+ * not try another. The later star takes the rest, so the result is the same, and a glob with many
+ * stars stays fast. The same holds for each {@code **} that has a later one.
  */
 final class Glob {
 
@@ -14,6 +18,9 @@ final class Glob {
 
     /** An expression that matches nothing, for a glob that git finds invalid. */
     private static final String NOTHING = "(?!)";
+
+    /** The end of a folder, as a regular expression. */
+    private static final String SLASH = literal('/');
 
     /** The named classes that git knows, as regular expressions. */
     private static final Map<String, String> NAMED =
@@ -33,6 +40,15 @@ final class Glob {
 
     /** The glob. */
     private final String text;
+
+    /** The expression up to the last {@code **}. */
+    private final StringBuilder done = new StringBuilder();
+
+    /** The expression from there up to the last star, or to the end of the last folder. */
+    private final StringBuilder folders = new StringBuilder();
+
+    /** The rest of the expression. */
+    private final StringBuilder name = new StringBuilder();
 
     /** The next character to read. */
     private int at;
@@ -54,11 +70,25 @@ final class Glob {
      */
     static String regexOf(String text) {
         Glob glob = new Glob(text);
-        StringBuilder regex = new StringBuilder();
         while (glob.at < text.length()) {
-            regex.append(glob.next());
+            String part = glob.next();
+            glob.name.append(part);
+            if (SLASH.equals(part)) {
+                moveFirstMatch(glob.name, glob.folders);
+            }
         }
-        return regex.toString();
+        return glob.done.append(glob.folders).append(glob.name).toString();
+    }
+
+    /**
+     * Moves an expression to the end of another one, so that only its first match counts.
+     *
+     * @param from the expression, which is empty after this
+     * @param to the other one
+     */
+    private static void moveFirstMatch(StringBuilder from, StringBuilder to) {
+        to.append("(?>").append(from).append(')');
+        from.setLength(0);
     }
 
     /**
@@ -85,7 +115,7 @@ final class Glob {
      * Reads a run of stars, after its first one. Two or more that fill the place of a whole name
      * stand for any folders; others match within one name, as one star does.
      *
-     * @return their regular expression
+     * @return their regular expression, or empty if it is in place already
      */
     private String stars() {
         int from = at - 1;
@@ -95,13 +125,17 @@ final class Glob {
         boolean starts = from == 0 || text.charAt(from - 1) == '/';
         boolean ends = at == text.length() || text.charAt(at) == '/';
         if (at - from == 1 || !starts || !ends) {
-            return "[^/]*";
+            moveFirstMatch(name, folders);
+            return "[^/]*?";
         }
+        moveFirstMatch(name, folders);
+        moveFirstMatch(folders, done);
         if (at == text.length()) {
             return ".*";
         }
         at++;
-        return "(?:.*/)?";
+        folders.append("(?:.*?/)??");
+        return "";
     }
 
     /**

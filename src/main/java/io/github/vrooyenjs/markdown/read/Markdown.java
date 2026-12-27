@@ -8,6 +8,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.commonmark.ext.footnotes.FootnotesExtension;
 import org.commonmark.ext.gfm.tables.TableBlock;
 import org.commonmark.ext.gfm.tables.TableHead;
 import org.commonmark.ext.gfm.tables.TableRow;
@@ -22,13 +23,13 @@ import org.commonmark.node.SourceSpan;
 import org.commonmark.parser.IncludeSourceSpans;
 import org.commonmark.parser.Parser;
 
-/** A Markdown file, with the tables of GitHub. Each part knows its line. */
+/** A Markdown file, with the tables and footnotes of GitHub. Each part knows its line. */
 public final class Markdown {
 
     /** The parser. It holds no state, so all files share it. */
     private static final Parser PARSER =
             Parser.builder()
-                    .extensions(List.of(TablesExtension.create()))
+                    .extensions(List.of(TablesExtension.create(), FootnotesExtension.create()))
                     .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES)
                     .build();
 

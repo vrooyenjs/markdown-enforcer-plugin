@@ -33,24 +33,22 @@ final class HeadingNames {
                     "\\s(?:id|name)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"']+))",
                     Pattern.CASE_INSENSITIVE);
 
-    /** A heading written in HTML. */
-    private static final Pattern HEADING =
-            Pattern.compile(
-                    "<h([1-6])(?:\\s[^>]*+)?>(.*?)</h\\1\\s*>",
-                    Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /** The tag that starts a heading in HTML, or the one that ends it, which has a group. */
+    private static final Pattern HEADING_TAG =
+            Pattern.compile("<(/)?h[1-6](?:\\s[^>]*+)?>", Pattern.CASE_INSENSITIVE);
 
     /** The start of a heading written in HTML. */
     private static final Pattern HEADING_START =
             Pattern.compile("<h[1-6][\\s>]", Pattern.CASE_INSENSITIVE);
 
     /** A tag, or a character such as {@code &amp;}. No name keeps one of these. */
-    private static final Pattern MARKUP = Pattern.compile("<[^>]*+>|&#?\\w+;");
+    private static final Pattern MARKUP = Pattern.compile("<[^<>]*+>|&#?\\w+;");
 
     /** The names, so far. */
     private final Set<String> names = new HashSet<>();
 
-    /** How many headings have each name, before a number is added. */
-    private final Map<String, Integer> counts = new HashMap<>();
+    /** The last number added to each name of a heading. It is 0 if the name needs none. */
+    private final Map<String, Integer> numbers = new HashMap<>();
 
     /** Starts with no names. */
     private HeadingNames() {}
@@ -86,31 +84,53 @@ final class HeadingNames {
     static boolean isHeading(Node node) {
         return node instanceof Heading
                 || node instanceof HtmlBlock html
-                        && HEADING_START
-                                .matcher(COMMENT.matcher(html.getLiteral()).replaceAll(""))
-                                .find();
+                        && HEADING_START.matcher(withoutComments(html.getLiteral())).find();
     }
 
     /**
-     * Adds the name of a heading. The second one with the same name ends in {@code -1}.
+     * Adds the name of a heading. If another heading has it, the name gets the next free number,
+     * such as {@code -1}.
      *
      * @param name the name, with no number
      */
     private void addHeading(String name) {
-        int before = counts.merge(name, 1, Integer::sum) - 1;
-        names.add(before == 0 ? name : name + "-" + before);
+        String free = name;
+        while (numbers.containsKey(free)) {
+            free = name + "-" + numbers.merge(name, 1, Integer::sum);
+        }
+        numbers.put(free, 0);
+        names.add(free);
     }
 
     /**
-     * Adds the name of each HTML heading that is not in a comment.
+     * Adds the name of each HTML heading that is not in a comment. The next tag of a heading ends
+     * it, as in a browser.
      *
      * @param html the HTML
      */
     private void addHeadings(String html) {
-        Matcher heading = HEADING.matcher(COMMENT.matcher(html).replaceAll(""));
-        while (heading.find()) {
-            addHeading(nameOf(MARKUP.matcher(heading.group(2)).replaceAll("")));
+        String text = withoutComments(html);
+        Matcher tag = HEADING_TAG.matcher(text);
+        int from = -1;
+        while (tag.find()) {
+            if (from >= 0) {
+                String heading = text.substring(from, tag.start());
+                addHeading(nameOf(MARKUP.matcher(heading).replaceAll("")));
+            }
+            from = tag.group(1) == null ? tag.end() : -1;
         }
+    }
+
+    /**
+     * Leaves out the comments of a text in HTML, and what comes after its last tag. So each search
+     * for the end of a tag finds one, and a long text with no end stays fast to read.
+     *
+     * @param html the HTML
+     * @return the rest of it
+     */
+    private static String withoutComments(String html) {
+        String text = COMMENT.matcher(html).replaceAll("");
+        return text.substring(0, text.lastIndexOf('>') + 1);
     }
 
     /**
@@ -119,7 +139,7 @@ final class HeadingNames {
      * @param html the HTML
      */
     private void addAnchors(String html) {
-        Matcher anchor = ANCHOR.matcher(COMMENT.matcher(html).replaceAll(""));
+        Matcher anchor = ANCHOR.matcher(withoutComments(html));
         while (anchor.find()) {
             Matcher name = NAME.matcher(anchor.group(1));
             while (name.find()) {

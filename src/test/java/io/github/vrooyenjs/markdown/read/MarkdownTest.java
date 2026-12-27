@@ -199,4 +199,18 @@ class MarkdownTest {
 
         assertThat(Markdown.parse(text).rows()).containsExactly(new RowCells(6, 2, 1));
     }
+
+    @Test
+    void aFootnoteIsNotALinkButItsTextCanHoldOne() {
+        String text =
+                """
+                One[^1], two[^n] and [^1](first.md).
+
+                [^1]: Deprecated.
+                [^n]: See "the guide"
+                [^b]: See [b](second.md).
+                """;
+        assertThat(Markdown.parse(text).links())
+                .containsExactly(new MarkdownLink(1, "first.md"), new MarkdownLink(5, "second.md"));
+    }
 }
