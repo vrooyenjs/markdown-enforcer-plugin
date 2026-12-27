@@ -1,11 +1,14 @@
 package io.github.vrooyenjs.markdown.read;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Covers the names that GitHub gives to headings, step by step. */
 class HeadingNamesTest {
@@ -122,5 +125,30 @@ class HeadingNamesTest {
                 """;
 
         assertThat(names(text)).containsExactlyInAnyOrder("my--project", "two", "two-1");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Foo/Foo/Foo 1, foo/foo-1/foo-1-1",
+        "Foo 1/Foo/Foo/Foo, foo-1/foo/foo-2/foo-3",
+        "Foo/Foo 1/Foo/Foo 1/Foo, foo/foo-1/foo-2/foo-1-1/foo-3",
+        "Foo/Foo/Foo 1/Foo 1/Foo, foo/foo-1/foo-1-1/foo-1-2/foo-2",
+        "Foo 2/Foo/Foo/Foo/Foo 1, foo-2/foo/foo-1/foo-3/foo-1-1"
+    })
+    void aRepeatedHeadingGetsTheNextFreeNumber(String headings, String names) {
+        assertThat(names("# " + headings.replace("/", "\n# ")))
+                .containsExactlyInAnyOrder(names.split("/"));
+    }
+
+    @Test
+    void theNextHeadingEndsAnHtmlHeadingWithNoEnd() {
+        assertThat(names("<h1>One<h2>Two</h2></h1>\n")).containsExactlyInAnyOrder("one", "two");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<h1>x\n", "<h1 ", "<a ", "<h1><", "<!--"})
+    void aLongRunOfOpenTagsIsReadFast(String tag) {
+        String text = "<div>\n" + tag.repeat(40_000) + "\n";
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> names(text));
     }
 }

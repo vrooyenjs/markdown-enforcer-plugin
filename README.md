@@ -37,9 +37,10 @@ A link is right only if it works in a fresh clone, on each system:
 - A link to a file that git ignores counts as missing. So does a link to an empty folder.
 - A link in the wrong case counts as missing: `Guide.md` for `guide.md`.
 - A link that starts with `/` starts at the root. One that leaves the root is not checked.
-- Links in code, in HTML comments and in front matter are not checked.
+- Links in code, in HTML comments and in front matter are not checked. A footnote such as `[^1]`
+  is not a link, but the links in its text are checked.
 - A heading has the name that GitHub gives it: `#whats-new` for `What's new?`. The second one with
-  the same name is `#whats-new-1`. An HTML heading has a name too, and so has an `<a>` with an `id`
+  the same name is `#whats-new-1`, or the next free number. An HTML heading has a name too, and so has an `<a>` with an `id`
   or a `name`.
 - A heading is checked only in a Markdown file. So `Order.java#L10` needs only the file.
 - `#top` is always right. So is a line in the source of a file, such as `guide.md?plain=1#L10`.

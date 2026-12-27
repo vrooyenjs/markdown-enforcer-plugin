@@ -2,6 +2,7 @@ package io.github.vrooyenjs.markdown.read;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -10,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -17,6 +19,7 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Covers the rules of a {@code .gitignore} file, with lines like those of the root one. */
 class GitIgnoreTest {
@@ -230,6 +233,13 @@ class GitIgnoreTest {
                     v[[:alpha:]0-3] | v2   | true
                     v[[:nope:]]     | vn   | false
                     v[[:x]          | v:   | true
+                    *a*b*c      | xaybzc   | true
+                    *a*b*c      | abcbc    | true
+                    *a*b        | aab/b    | false
+                    *a/b*c/d    | xa/bcc/d | true
+                    **/a*/b     | ax/a/b   | true
+                    a/**/b/**/c | a/b/x/b/c | true
+                    a/**/b/c   | a/b/b/c  | true
                     """)
     void aGlobMatchesTheFilesThatGitMatches(String rule, String path, boolean ignored) {
         assertThat(GitIgnore.parse(List.of(rule)).ignores(path, false)).isEqualTo(ignored);
@@ -286,5 +296,19 @@ class GitIgnoreTest {
         run("cmd", "/c", "mklink", "/J", root.resolve("folder").toString(), outside.toString());
 
         assertThat(GitIgnore.of(root, List.of()).files(root)).containsExactly(root.resolve(POM));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"*a*a*a*a*a*a*a*a*a*b", "**/a*/**/a*/**/a*/**/a*/**/a*/**/a*/**/b"})
+    void aRuleWithManyStarsIsMatchedFast(String rule) {
+        GitIgnore rules = GitIgnore.parse(List.of(rule));
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(5),
+                () -> {
+                    assertThat(rules.ignores("a".repeat(200), false)).isFalse();
+                    assertThat(rules.ignores("a/".repeat(200) + "c", false)).isFalse();
+                    assertThat(rules.ignores("a/".repeat(200) + "aaaaaaaaab", false))
+                            .isEqualTo(rule.startsWith("*a"));
+                });
     }
 }
